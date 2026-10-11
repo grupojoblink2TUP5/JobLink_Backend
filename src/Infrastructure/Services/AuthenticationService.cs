@@ -14,13 +14,16 @@ public class AuthenticationService : ICustomAuthenticationService
 {
     private readonly IUserRepository _repository;
     private readonly IConfiguration _configuration;
+    private readonly IPasswordHasher _passwordHasher;
 
     public AuthenticationService(
         IUserRepository repository,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IPasswordHasher passwordHasher)
     {
         _repository = repository;
         _configuration = configuration;
+        _passwordHasher = passwordHasher;
     }
 
     public async Task<string> AuthenticateAsync(
@@ -30,7 +33,7 @@ public class AuthenticationService : ICustomAuthenticationService
             await _repository.GetByEmailAsync(
                 request.Email!);
 
-        if (user is null || user.Password != request.Password)
+        if (user is null || !_passwordHasher.VerifyPassword(request.Password, user.Password))
         {
             throw new InvalidCredentialsException();
         }

@@ -1,5 +1,4 @@
 using Infrastructure.Data;
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Application.Interfaces;
 using Application.Services;
@@ -69,6 +68,8 @@ builder.Services.AddOpenApi(options =>
 
 // INYECCION DE DEPENDENCIAS 
 
+// PASSWORD HASHER
+builder.Services.AddScoped<IPasswordHasher, BCryptPasswordHasher>();
 
 //CLOUDINARY
 builder.Services.AddHttpClient(
@@ -131,18 +132,8 @@ builder.Services.AddTransient<GlobalExceptionHandlingMiddleware>();
 
 
 // CONFIG DE LA BDD 
-string connectionString = builder.Configuration["ConnectionStrings:SQLiteConnectionString"]!;
-var connection = new SqliteConnection(connectionString);
-connection.Open();
-
-using (var command = connection.CreateCommand())
-{
-    command.CommandText = "PRAGMA journal_mode = DELETE;";
-    command.ExecuteNonQuery();
-}
-
 builder.Services.AddDbContext<ApplicationContext>(options =>
-    options.UseSqlite(connection));
+    options.UseSqlServer(builder.Configuration.GetConnectionString("SqlServerConnection")));
 
 
 // JWT AUTHENTICATION

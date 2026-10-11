@@ -12,10 +12,12 @@ namespace Application.Services;
 public class UserService : IUserService
 {
     private readonly IUserRepository _repository;
+    private readonly IPasswordHasher _passwordHasher;
 
-    public UserService(IUserRepository repository)
+    public UserService(IUserRepository repository, IPasswordHasher passwordHasher)
     {
         _repository = repository;
+        _passwordHasher = passwordHasher;
     }
 
     public async Task<List<UserResponse>> GetAllUsersAsync()
@@ -51,11 +53,13 @@ public class UserService : IUserService
                 request.Email!);
         }
 
+        var hashedPassword = _passwordHasher.HashPassword(request.Password!);
+
         var user = new User(
         request.FirstName!,
         request.LastName!,
         request.Email!,
-        request.Password!,
+        hashedPassword,
         UserRole.Candidate);
 
         await _repository.AddAsync(user);
@@ -85,11 +89,15 @@ public class UserService : IUserService
                 request.Email!);
         }
 
+        var hashedPassword = request.Password is not null
+            ? _passwordHasher.HashPassword(request.Password)
+            : null;
+
         user.Update(
             request.FirstName,
             request.LastName,
             request.Email,
-            request.Password);
+            hashedPassword);
 
         await _repository.UpdateAsync(user);
 
