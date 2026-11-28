@@ -21,6 +21,13 @@ namespace Web.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
+            if (User.IsInRole("Candidate"))
+            {
+                return Ok(
+                    await _companyService
+                        .GetPublicAllAsync());
+            }
+
             return Ok(
                 await _companyService
                     .GetAllAsync());
@@ -30,6 +37,13 @@ namespace Web.Controllers
         [HttpGet("{id:int}")]
         public async Task<IActionResult> GetById(int id)
         {
+            if (User.IsInRole("Candidate"))
+            {
+                return Ok(
+                    await _companyService
+                        .GetPublicByIdAsync(id));
+            }
+
             var company = await _companyService.GetByIdAsync(id);
 
             return Ok(company);

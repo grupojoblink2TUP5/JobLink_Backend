@@ -40,7 +40,7 @@ public class CvController : ControllerBase
         return Ok(result);
     }
 
-    [Authorize(Roles = "Admin,Candidate")]
+    [Authorize(Roles = "Recruiter,Admin,Candidate")]
     [HttpGet("{userId:int}")]
     public async Task<IActionResult> GetCv([FromRoute] int userId)
     {

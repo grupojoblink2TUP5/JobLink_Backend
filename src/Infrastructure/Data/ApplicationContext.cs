@@ -105,6 +105,13 @@ namespace Infrastructure.Data
                 .WithMany()
                 .HasForeignKey(n => n.UserId);
 
+            // Notification -> ApplicationHistory
+            modelBuilder.Entity<Notification>()
+                .HasOne<ApplicationHistory>()
+                .WithMany()
+                .HasForeignKey(n => n.ApplicationHistoryId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             modelBuilder.Entity<User>().HasData(
             new
             {

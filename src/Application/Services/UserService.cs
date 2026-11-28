@@ -89,7 +89,7 @@ public class UserService : IUserService
                 request.Email!);
         }
 
-        var hashedPassword = request.Password is not null
+        var hashedPassword = !string.IsNullOrWhiteSpace(request.Password)
             ? _passwordHasher.HashPassword(request.Password)
             : null;
 
@@ -104,6 +104,43 @@ public class UserService : IUserService
         await _repository.SaveChangesAsync();
 
         return MapToResponse(user);
+    }
+
+    public async Task<UserResponse> UpdatePasswordAsync(
+        int id,
+        UpdateUserPasswordRequest request)
+    {
+        var user =
+            await GetUserOrThrowAsync(id);
+
+        if (string.IsNullOrWhiteSpace(request.Password))
+            throw new FieldRequiredException(
+                nameof(request.Password));
+
+        var hashedPassword = _passwordHasher.HashPassword(request.Password);
+
+        user.UpdatePassword(hashedPassword);
+
+        await _repository.UpdateAsync(user);
+
+        await _repository.SaveChangesAsync();
+
+        return MapToResponse(user);
+    }
+
+    public async Task<bool> EmailExistsAsync(
+        string email,
+        int? excludeUserId)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return false;
+
+        var existingUser =
+            await _repository.GetByEmailAsync(
+                email);
+
+        return existingUser is not null &&
+            existingUser.Id != excludeUserId;
     }
 
     public async Task<UserResponse> ActivateAsync(int id)
@@ -198,10 +235,6 @@ public class UserService : IUserService
         if (string.IsNullOrWhiteSpace(request.Email))
             throw new FieldRequiredException(
                 nameof(request.Email));
-
-        if (string.IsNullOrWhiteSpace(request.Password))
-            throw new FieldRequiredException(
-                nameof(request.Password));
 
         try
         {

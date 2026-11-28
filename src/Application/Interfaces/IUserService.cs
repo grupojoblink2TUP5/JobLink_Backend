@@ -13,6 +13,10 @@ public interface IUserService
 
     Task<UserResponse> UpdateUserAsync(int id, UpdateUserRequest request);
 
+    Task<UserResponse> UpdatePasswordAsync(int id, UpdateUserPasswordRequest request);
+
+    Task<bool> EmailExistsAsync(string email, int? excludeUserId);
+
     Task<UserResponse> ActivateAsync(int id);
 
     Task<UserResponse> DeactivateAsync(int id);

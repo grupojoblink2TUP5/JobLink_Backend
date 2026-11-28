@@ -7,6 +7,7 @@ using Infrastructure.Repositories;
 using Infrastructure.Services;
 using Web.Middlewares;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using System.Text;
@@ -14,7 +15,33 @@ using System.Text;
 var builder = WebApplication.CreateBuilder(args);
 
 // CONTROLLERS
-builder.Services.AddControllers();
+builder.Services
+    .AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var hasDateError = context.ModelState
+                .Where(entry => entry.Value?.Errors.Count > 0)
+                .Any(entry =>
+                    entry.Key.Contains("startDate", StringComparison.OrdinalIgnoreCase) ||
+                    entry.Key.Contains("endDate", StringComparison.OrdinalIgnoreCase) ||
+                    entry.Key.Contains("closingDate", StringComparison.OrdinalIgnoreCase) ||
+                    entry.Value!.Errors.Any(error =>
+                        error.ErrorMessage.Contains("DateTime", StringComparison.OrdinalIgnoreCase)));
+
+            var problem = new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Invalid request",
+                Detail = hasDateError
+                    ? "Ingresá una fecha correcta."
+                    : "Los datos enviados no son válidos."
+            };
+
+            return new BadRequestObjectResult(problem);
+        };
+    });
 
 
 // OPENAPI / SWAGGER 
