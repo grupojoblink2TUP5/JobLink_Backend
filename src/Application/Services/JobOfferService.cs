@@ -116,13 +116,16 @@ public class JobOfferService : IJobOfferService
 
 
     public async Task<List<JobOfferResponseDto>>
-        GetByCompanyIdAsync(int companyId)
+        GetByCompanyIdAsync(
+            int companyId,
+            bool onlyOpen = false)
     {
         var offers =
             await _jobOfferRepository
                 .GetByCompanyIdAsync(companyId);
 
         return offers
+            .Where(offer => !onlyOpen || offer.Status == JobOfferStatus.Open)
             .Select(MapToResponse)
             .ToList();
     }

@@ -1,5 +1,6 @@
 using Application.DTOs.JobOffer.Request;
 using Application.Interfaces;
+using Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -35,6 +36,13 @@ public class JobOfferController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll()
     {
+        if (User.IsInRole("Candidate"))
+        {
+            return Ok(
+                await _jobOfferService
+                    .GetOpenOffersAsync());
+        }
+
         var offers =
             await _jobOfferService.GetAllAsync();
 
@@ -51,6 +59,9 @@ public class JobOfferController : ControllerBase
         if (offer is null)
             return NotFound();
 
+        if (User.IsInRole("Candidate") && offer.Status != JobOfferStatus.Open)
+            return NotFound();
+
         return Ok(offer);
     }
 
@@ -61,7 +72,9 @@ public class JobOfferController : ControllerBase
     {
         var offers =
             await _jobOfferService
-                .GetByCompanyIdAsync(companyId);
+                .GetByCompanyIdAsync(
+                    companyId,
+                    onlyOpen: User.IsInRole("Candidate"));
 
         return Ok(offers);
     }

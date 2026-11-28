@@ -1,6 +1,7 @@
 using Domain.Entities;
 using Domain.Interfaces;
 using Infrastructure.Data;
+using Microsoft.EntityFrameworkCore;
 
 namespace Infrastructure.Repositories
 {
@@ -15,7 +16,9 @@ namespace Infrastructure.Repositories
 
         public List<Notification> GetAll()
         {
-            return _context.Notifications.ToList();
+            return _context.Notifications
+                .OrderByDescending(n => n.CreatedAt)
+                .ToList();
         }
 
         public Notification? GetById(int id)
@@ -25,7 +28,27 @@ namespace Infrastructure.Repositories
 
         public List<Notification> GetByUserId(int userId)
         {
-            return _context.Notifications.Where(n => n.UserId == userId).ToList();
+            return _context.Notifications
+                .Where(n => n.UserId == userId)
+                .OrderByDescending(n => n.CreatedAt)
+                .ToList();
+        }
+
+        public int GetUnreadCountByUserId(int userId)
+        {
+            return _context.Notifications
+                .Count(n => n.UserId == userId && !n.IsRead);
+        }
+
+        public int MarkAllAsRead(int userId)
+        {
+            var notifications = _context.Notifications
+                .Where(n => n.UserId == userId && !n.IsRead)
+                .ToList();
+
+            notifications.ForEach(notification => notification.MarkAsRead());
+
+            return notifications.Count;
         }
 
         public Notification Create(Notification notification)
@@ -43,6 +66,26 @@ namespace Infrastructure.Repositories
         public void Delete(Notification notification)
         {
             _context.Notifications.Remove(notification);
+        }
+
+        public void DeleteByApplicationHistoryId(int applicationHistoryId)
+        {
+            var notifications = _context.Notifications
+                .Where(n => n.ApplicationHistoryId == applicationHistoryId)
+                .ToList();
+
+            _context.Notifications.RemoveRange(notifications);
+        }
+
+        public void DeleteByApplicationId(int applicationId)
+        {
+            var link = $"/applications/{applicationId}";
+
+            var notifications = _context.Notifications
+                .Where(n => n.Link == link)
+                .ToList();
+
+            _context.Notifications.RemoveRange(notifications);
         }
 
         public void SaveChanges()

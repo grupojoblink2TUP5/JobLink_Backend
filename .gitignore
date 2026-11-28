@@ -25,6 +25,7 @@ Thumbs.db
 
 # ASP.NET
 appsettings.Development.json
+appsettings.json
 
 # NuGet
 *.nupkg

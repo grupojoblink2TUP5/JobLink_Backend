@@ -7,6 +7,8 @@ public class NotificationResponse
     public string? Message { get; init; }
     public DateTime CreatedAt { get; init; }
     public bool IsRead { get; init; }
+    public string Type { get; init; } = string.Empty;
+    public string? Link { get; init; }
 
     public int UserId { get; init; }
 
@@ -16,6 +18,8 @@ public class NotificationResponse
         string? message,
         DateTime createdAt,
         bool isRead,
+        string type,
+        string? link,
         int userId
     )
     {
@@ -24,6 +28,8 @@ public class NotificationResponse
         Message = message;
         CreatedAt = createdAt;
         IsRead = isRead;
+        Type = type;
+        Link = link;
         UserId = userId;
     }
 }

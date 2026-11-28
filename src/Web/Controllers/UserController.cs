@@ -27,6 +27,19 @@ public class UserController : ControllerBase
         return Ok(users);
     }
 
+    [HttpGet("email-exists")]
+    public async Task<IActionResult> EmailExists(
+        [FromQuery] string? email,
+        [FromQuery] int? excludeUserId)
+    {
+        var exists =
+            await _userService.EmailExistsAsync(
+                email ?? string.Empty,
+                excludeUserId);
+
+        return Ok(new { exists });
+    }
+
     [Authorize(Roles = "Admin,Recruiter,Candidate")]
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id)
@@ -58,6 +71,20 @@ public class UserController : ControllerBase
     {
         var user =
             await _userService.UpdateUserAsync(
+                id,
+                request);
+
+        return Ok(user);
+    }
+
+    [Authorize(Roles = "Recruiter,Admin,Candidate")]
+    [HttpPatch("{id:int}/password")]
+    public async Task<IActionResult> UpdatePassword(
+        int id,
+        [FromBody] UpdateUserPasswordRequest request)
+    {
+        var user =
+            await _userService.UpdatePasswordAsync(
                 id,
                 request);
 

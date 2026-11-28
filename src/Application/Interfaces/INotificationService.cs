@@ -11,9 +11,19 @@ public interface INotificationService
 
     List<NotificationResponse> GetNotificationsByUserId(int userId);
 
+    int GetUnreadCountByUserId(int userId);
+
     NotificationResponse CreateNotification(CreateNotificationRequest request);
 
     NotificationResponse UpdateNotification(int id, UpdateNotificationRequest request);
 
-    bool DeleteNotification(int id);
+    NotificationResponse MarkAsRead(int id, int userId, bool isAdmin = false);
+
+    int MarkAllAsRead(int userId);
+
+    bool DeleteNotification(int id, int userId, bool isAdmin = false);
+
+    void DeleteByApplicationHistoryId(int applicationHistoryId);
+
+    void DeleteByApplicationId(int applicationId);
 }

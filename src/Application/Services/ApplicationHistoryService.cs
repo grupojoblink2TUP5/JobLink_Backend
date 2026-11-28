@@ -1,5 +1,6 @@
 using Application.DTOs.ApplicationHistory.Request;
 using Application.DTOs.ApplicationHistory.Response;
+using Application.DTOs.Notification.Request;
 using Application.Interfaces;
 using Domain.Entities;
 using Domain.Enums;
@@ -13,15 +14,21 @@ public class ApplicationHistoryService : IApplicationHistoryService
     private readonly IApplicationHistoryRepository _repository;
     private readonly IApplicationRepository _applicationRepository;
     private readonly IUserRepository _userRepository;
+    private readonly IJobOfferRepository _jobOfferRepository;
+    private readonly INotificationService _notificationService;
 
     public ApplicationHistoryService(
         IApplicationHistoryRepository repository,
         IApplicationRepository applicationRepository,
-        IUserRepository userRepository)
+        IUserRepository userRepository,
+        IJobOfferRepository jobOfferRepository,
+        INotificationService notificationService)
     {
         _repository = repository;
         _applicationRepository = applicationRepository;
         _userRepository = userRepository;
+        _jobOfferRepository = jobOfferRepository;
+        _notificationService = notificationService;
     }
 
     public async Task<List<ApplicationHistoryResponse>> GetAllApplicationHistoriesAsync()
@@ -83,9 +90,13 @@ public class ApplicationHistoryService : IApplicationHistoryService
         _repository.Create(entity);
         await _repository.SaveChangesAsync();
 
+        var previousStatus = application.CurrentStatus;
+
         application.UpdateStatus(request.Status);
         _applicationRepository.Update(application);
         await _applicationRepository.SaveChangesAsync();
+
+        await NotifyCandidateAsync(application, previousStatus, request, entity.Id);
 
         return MapToResponse(entity);
     }
@@ -124,6 +135,8 @@ public class ApplicationHistoryService : IApplicationHistoryService
         if (allForApplication.Count <= 1)
             throw new ForbiddenException();
 
+        _notificationService.DeleteByApplicationHistoryId(entity.Id);
+
         _repository.Delete(entity);
         await _repository.SaveChangesAsync();
 
@@ -137,6 +150,69 @@ public class ApplicationHistoryService : IApplicationHistoryService
         return histories
             .OrderByDescending(h => h.ChangedAt)
             .FirstOrDefault();
+    }
+
+    private async Task NotifyCandidateAsync(
+        Domain.Entities.Application application,
+        ApplicationStatus previousStatus,
+        CreateApplicationHistoryRequest request,
+        int applicationHistoryId)
+    {
+        if (!request.VisibleToCandidate)
+            return;
+
+        var statusChanged = previousStatus != request.Status;
+        var isInitialApplication = request.Status == ApplicationStatus.Applied;
+
+        if (!statusChanged && !isInitialApplication)
+            return;
+
+        var offer = await _jobOfferRepository.GetByIdAsync(application.OfferId);
+        var offerTitle = offer?.JobTitle ?? $"Oferta #{application.OfferId}";
+
+        string title;
+        string message;
+
+        if (isInitialApplication)
+        {
+            title = "Postulación enviada";
+            message = $"Tu postulación a \"{offerTitle}\" fue enviada correctamente.";
+        }
+        else
+        {
+            title = "Actualización de tu postulación";
+            message = $"Tu postulación a \"{offerTitle}\" cambió al estado: {GetStatusLabel(request.Status)}.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.Description))
+        {
+            message += $" Comentario: {request.Description.Trim()}";
+        }
+
+        _notificationService.CreateNotification(new CreateNotificationRequest
+        {
+            UserId = application.UserId,
+            Title = title,
+            Message = message,
+            Type = NotificationType.ApplicationStatus,
+            Link = $"/applications/{application.Id}",
+            ApplicationHistoryId = applicationHistoryId
+        });
+    }
+
+    private static string GetStatusLabel(ApplicationStatus status)
+    {
+        return status switch
+        {
+            ApplicationStatus.Applied => "Aplicada",
+            ApplicationStatus.CvRead => "CV leído",
+            ApplicationStatus.InReview => "En revisión",
+            ApplicationStatus.InterviewScheduled => "Entrevista agendada",
+            ApplicationStatus.TechnicalTest => "Prueba técnica",
+            ApplicationStatus.Accepted => "Aceptada",
+            ApplicationStatus.Rejected => "Rechazada",
+            _ => status.ToString()
+        };
     }
 
     private static ApplicationHistoryResponse MapToResponse(ApplicationHistory h)

@@ -12,10 +12,12 @@ namespace Application.Services;
 public class UserService : IUserService
 {
     private readonly IUserRepository _repository;
+    private readonly IPasswordHasher _passwordHasher;
 
-    public UserService(IUserRepository repository)
+    public UserService(IUserRepository repository, IPasswordHasher passwordHasher)
     {
         _repository = repository;
+        _passwordHasher = passwordHasher;
     }
 
     public async Task<List<UserResponse>> GetAllUsersAsync()
@@ -51,11 +53,13 @@ public class UserService : IUserService
                 request.Email!);
         }
 
+        var hashedPassword = _passwordHasher.HashPassword(request.Password!);
+
         var user = new User(
         request.FirstName!,
         request.LastName!,
         request.Email!,
-        request.Password!,
+        hashedPassword,
         UserRole.Candidate);
 
         await _repository.AddAsync(user);
@@ -85,17 +89,58 @@ public class UserService : IUserService
                 request.Email!);
         }
 
+        var hashedPassword = !string.IsNullOrWhiteSpace(request.Password)
+            ? _passwordHasher.HashPassword(request.Password)
+            : null;
+
         user.Update(
             request.FirstName,
             request.LastName,
             request.Email,
-            request.Password);
+            hashedPassword);
 
         await _repository.UpdateAsync(user);
 
         await _repository.SaveChangesAsync();
 
         return MapToResponse(user);
+    }
+
+    public async Task<UserResponse> UpdatePasswordAsync(
+        int id,
+        UpdateUserPasswordRequest request)
+    {
+        var user =
+            await GetUserOrThrowAsync(id);
+
+        if (string.IsNullOrWhiteSpace(request.Password))
+            throw new FieldRequiredException(
+                nameof(request.Password));
+
+        var hashedPassword = _passwordHasher.HashPassword(request.Password);
+
+        user.UpdatePassword(hashedPassword);
+
+        await _repository.UpdateAsync(user);
+
+        await _repository.SaveChangesAsync();
+
+        return MapToResponse(user);
+    }
+
+    public async Task<bool> EmailExistsAsync(
+        string email,
+        int? excludeUserId)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return false;
+
+        var existingUser =
+            await _repository.GetByEmailAsync(
+                email);
+
+        return existingUser is not null &&
+            existingUser.Id != excludeUserId;
     }
 
     public async Task<UserResponse> ActivateAsync(int id)
@@ -190,10 +235,6 @@ public class UserService : IUserService
         if (string.IsNullOrWhiteSpace(request.Email))
             throw new FieldRequiredException(
                 nameof(request.Email));
-
-        if (string.IsNullOrWhiteSpace(request.Password))
-            throw new FieldRequiredException(
-                nameof(request.Password));
 
         try
         {

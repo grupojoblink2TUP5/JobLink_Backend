@@ -1,6 +1,7 @@
 using Application.DTOs.Application.Request;
 using Application.DTOs.Application.Response;
 using Application.DTOs.ApplicationHistory.Request;
+using Application.DTOs.Notification.Request;
 using ApplicationEntity = Domain.Entities.Application;
 using Application.Interfaces;
 using Domain.Enums;
@@ -15,17 +16,20 @@ public class ApplicationService : IApplicationService
     private readonly IApplicationHistoryService _applicationHistoryService;
     private readonly IJobOfferRepository _jobOfferRepository;
     private readonly IUserRepository _userRepository;
+    private readonly INotificationService _notificationService;
 
     public ApplicationService(
         IApplicationRepository repository,
         IApplicationHistoryService applicationHistoryService,
         IJobOfferRepository jobOfferRepository,
-        IUserRepository userRepository)
+        IUserRepository userRepository,
+        INotificationService notificationService)
     {
         _repository = repository;
         _applicationHistoryService = applicationHistoryService;
         _jobOfferRepository = jobOfferRepository;
         _userRepository = userRepository;
+        _notificationService = notificationService;
     }
 
     public async Task<List<ApplicationResponse>> GetAllApplicationsAsync()
@@ -125,6 +129,18 @@ public class ApplicationService : IApplicationService
 
         await _applicationHistoryService.CreateApplicationHistoryAsync(application.Id, historyRequest);
 
+        if (offer.CreatedByRecruiterId != user.Id)
+        {
+            _notificationService.CreateNotification(new CreateNotificationRequest
+            {
+                UserId = offer.CreatedByRecruiterId,
+                Title = "Nuevo candidato postulado",
+                Message = $"{user.FirstName} {user.LastName} se postuló a la oferta \"{offer.JobTitle}\".",
+                Type = NotificationType.NewApplication,
+                Link = $"/applications/{application.Id}"
+            });
+        }
+
         return MapToResponse(application);
     }
 
@@ -134,6 +150,8 @@ public class ApplicationService : IApplicationService
 
         if (application is null)
             throw new NotFoundException("Application", id);
+
+        _notificationService.DeleteByApplicationId(application.Id);
 
         _repository.Delete(application);
         await _repository.SaveChangesAsync();
