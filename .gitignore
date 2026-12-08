@@ -23,10 +23,6 @@ Thumbs.db
 # Environment variables
 .env
 
-# ASP.NET
-appsettings.Development.json
-appsettings.json
-
 # NuGet
 *.nupkg
 packages/

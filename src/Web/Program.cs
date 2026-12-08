@@ -117,6 +117,9 @@ builder.Services.AddScoped<ICloudinaryService, CloudinaryService>();
 // AUTH
 builder.Services.AddScoped<ICustomAuthenticationService, AuthenticationService>();
 
+// EMAIL
+builder.Services.AddScoped<IEmailService, EmailService>();
+
 
 // COMPANY
 builder.Services.AddScoped<ICompanyRepository, CompanyRepository>();
