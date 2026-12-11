@@ -25,4 +25,28 @@ public class AuthenticationController : ControllerBase
 
         return Ok(token);
     }
+
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword(
+        [FromBody] ForgotPasswordRequest request)
+    {
+        await _service.ForgotPasswordAsync(request);
+
+        return Ok(new
+        {
+            message = "Si el correo está registrado, vas a recibir un enlace para restablecer tu contraseña."
+        });
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword(
+        [FromBody] ResetPasswordRequest request)
+    {
+        await _service.ResetPasswordAsync(request);
+
+        return Ok(new
+        {
+            message = "La contraseña se actualizó correctamente."
+        });
+    }
 }

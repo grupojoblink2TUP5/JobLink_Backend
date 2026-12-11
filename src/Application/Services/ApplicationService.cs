@@ -55,9 +55,6 @@ public class ApplicationService : IApplicationService
     {
         var applications = await _repository.GetByUserIdAsync(userId);
 
-        if (applications.Count == 0)
-            throw new NotFoundException("Applications", userId);
-
         return applications
             .Select(MapToResponse)
             .ToList();

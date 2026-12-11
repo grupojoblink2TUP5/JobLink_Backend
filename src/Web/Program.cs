@@ -14,6 +14,27 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// CORS
+var allowedOrigins = builder.Configuration["Cors:AllowedOrigins"]
+    ?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    ?? [];
+
+const string CorsPolicy = "FrontendCors";
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(CorsPolicy, policy =>
+    {
+        if (allowedOrigins.Length > 0)
+        {
+            policy
+                .WithOrigins(allowedOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+        }
+    });
+});
+
 // CONTROLLERS
 builder.Services
     .AddControllers()
@@ -116,6 +137,9 @@ builder.Services.AddScoped<ICloudinaryService, CloudinaryService>();
 
 // AUTH
 builder.Services.AddScoped<ICustomAuthenticationService, AuthenticationService>();
+
+// EMAIL
+builder.Services.AddScoped<IEmailService, EmailService>();
 
 
 // COMPANY
@@ -226,6 +250,8 @@ app.UseSwaggerUI(options =>
 
 // PIPELINE
 app.UseHttpsRedirection();
+
+app.UseCors(CorsPolicy);
 
 app.UseAuthentication();
 

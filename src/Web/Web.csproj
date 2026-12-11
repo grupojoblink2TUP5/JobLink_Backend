@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>joblink-web-2f6f1c9a-8b1e-4c47-9a3e-6d0f5b7c1e21</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>
