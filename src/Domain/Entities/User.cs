@@ -58,6 +58,12 @@ public class User
             Password = password;
     }
 
+    public void UpdatePassword(string password)
+    {
+        if (!string.IsNullOrEmpty(password))
+            Password = password;
+    }
+
     public void Activate()
     {
         Status = true;

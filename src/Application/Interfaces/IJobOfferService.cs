@@ -12,7 +12,9 @@ public interface IJobOfferService
 
     Task<JobOfferResponseDto> GetByIdAsync(int id);
 
-    Task<List<JobOfferResponseDto>> GetByCompanyIdAsync(int companyId);
+    Task<List<JobOfferResponseDto>> GetByCompanyIdAsync(
+        int companyId,
+        bool onlyOpen = false);
 
     Task<List<JobOfferResponseDto>> GetOpenOffersAsync();
 

@@ -3,7 +3,7 @@ namespace Domain.Exceptions;
 public class UserAlreadyExistsException : DomainException
 {
     public UserAlreadyExistsException(string email)
-        : base($"A user with email '{email}' already exists.")
+        : base($"Ya existe un usuario con el email '{email}'.")
     {
     }
 }

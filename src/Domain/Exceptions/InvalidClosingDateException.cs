@@ -3,7 +3,7 @@ namespace Domain.Exceptions;
 public class InvalidClosingDateException : DomainException
 {
     public InvalidClosingDateException(DateTime closingDate)
-        : base($"Closing date '{closingDate:dd/MM/yyyy}' must be later than today.")
+        : base($"La fecha de cierre '{closingDate:dd/MM/yyyy}' debe ser posterior a hoy.")
     {
     }
 }
