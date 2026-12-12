@@ -182,9 +182,19 @@ builder.Services.AddScoped<IEducationService, EducationService>();
 builder.Services.AddTransient<GlobalExceptionHandlingMiddleware>();
 
 
-// CONFIG DE LA BDD 
+// CONFIG DE LA BDD
 builder.Services.AddDbContext<ApplicationContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("SqlServerConnection")));
+    options.UseSqlServer(
+        builder.Configuration.GetConnectionString("SqlServerConnection"),
+        sqlOptions =>
+        {
+            sqlOptions.EnableRetryOnFailure(
+                maxRetryCount: 6,
+                maxRetryDelay: TimeSpan.FromSeconds(30),
+                errorNumbersToAdd: null
+            );
+        }
+    ));
 
 
 // JWT AUTHENTICATION
@@ -219,13 +229,19 @@ builder.Services
 
 var app = builder.Build();
 
+
 #region Apply EF Migrations
 
-using (var serviceScopescope = app.Services.CreateScope())
+if (app.Environment.IsDevelopment())
 {
-    var dbContext = serviceScopescope.ServiceProvider.GetRequiredService<ApplicationContext>();
+    using var scope = app.Services.CreateScope();
+
+    var dbContext = scope.ServiceProvider
+        .GetRequiredService<ApplicationContext>();
+
     dbContext.Database.Migrate();
 }
+
 
 #endregion
 
