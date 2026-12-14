@@ -105,6 +105,17 @@ public class JobOfferService : IJobOfferService
             .ToList();
     }
 
+    public async Task<List<JobOfferResponseDto>> GetByRecruiterIdAsync(int recruiterId)
+    {
+        var offers =
+            await _jobOfferRepository.GetAllAsync();
+
+        return offers
+            .Where(offer => offer.CreatedByRecruiterId == recruiterId)
+            .Select(MapToResponse)
+            .ToList();
+    }
+
     public async Task<JobOfferResponseDto> GetByIdAsync(int id)
     {
         var offer =

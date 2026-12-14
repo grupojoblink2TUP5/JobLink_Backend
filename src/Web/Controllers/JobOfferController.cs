@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Application.DTOs.JobOffer.Request;
 using Application.Interfaces;
 using Domain.Enums;
@@ -23,6 +24,16 @@ public class JobOfferController : ControllerBase
     public async Task<IActionResult> Create(
         CreateJobOfferRequestDto request)
     {
+        if (User.IsInRole("Recruiter"))
+        {
+            var recruiterId = GetCurrentUserId();
+
+            if (recruiterId is null)
+                return Unauthorized();
+
+            request.CreatedByRecruiterId = recruiterId.Value;
+        }
+
         var jobOffer =
             await _jobOfferService.CreateAsync(request);
 
@@ -41,6 +52,18 @@ public class JobOfferController : ControllerBase
             return Ok(
                 await _jobOfferService
                     .GetOpenOffersAsync());
+        }
+
+        if (User.IsInRole("Recruiter"))
+        {
+            var recruiterId = GetCurrentUserId();
+
+            if (recruiterId is null)
+                return Unauthorized();
+
+            return Ok(
+                await _jobOfferService
+                    .GetByRecruiterIdAsync(recruiterId.Value));
         }
 
         var offers =
@@ -62,6 +85,9 @@ public class JobOfferController : ControllerBase
         if (User.IsInRole("Candidate") && offer.Status != JobOfferStatus.Open)
             return NotFound();
 
+        if (User.IsInRole("Recruiter") && !IsOwnedByCurrentRecruiter(offer.CreatedByRecruiterId))
+            return Forbid();
+
         return Ok(offer);
     }
 
@@ -76,6 +102,18 @@ public class JobOfferController : ControllerBase
                     companyId,
                     onlyOpen: User.IsInRole("Candidate"));
 
+        if (User.IsInRole("Recruiter"))
+        {
+            var recruiterId = GetCurrentUserId();
+
+            if (recruiterId is null)
+                return Unauthorized();
+
+            offers = offers
+                .Where(offer => offer.CreatedByRecruiterId == recruiterId.Value)
+                .ToList();
+        }
+
         return Ok(offers);
     }
 
@@ -87,6 +125,18 @@ public class JobOfferController : ControllerBase
             await _jobOfferService
                 .GetOpenOffersAsync();
 
+        if (User.IsInRole("Recruiter"))
+        {
+            var recruiterId = GetCurrentUserId();
+
+            if (recruiterId is null)
+                return Unauthorized();
+
+            offers = offers
+                .Where(offer => offer.CreatedByRecruiterId == recruiterId.Value)
+                .ToList();
+        }
+
         return Ok(offers);
     }
 
@@ -96,6 +146,9 @@ public class JobOfferController : ControllerBase
         int id,
         UpdateJobOfferRequestDto request)
     {
+        if (await GetForbiddenResultAsync(id) is IActionResult forbidden)
+            return forbidden;
+
         await _jobOfferService.UpdateAsync(
             id,
             request);
@@ -107,6 +160,9 @@ public class JobOfferController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
+        if (await GetForbiddenResultAsync(id) is IActionResult forbidden)
+            return forbidden;
+
         await _jobOfferService.DeleteAsync(id);
 
         return NoContent();
@@ -117,6 +173,9 @@ public class JobOfferController : ControllerBase
     [HttpPatch("{id:int}/close")]
     public async Task<IActionResult> Close(int id)
     {
+        if (await GetForbiddenResultAsync(id) is IActionResult forbidden)
+            return forbidden;
+
         await _jobOfferService.CloseAsync(id);
 
         return NoContent();
@@ -126,6 +185,9 @@ public class JobOfferController : ControllerBase
     [HttpPatch("{id:int}/pause")]
     public async Task<IActionResult> Pause(int id)
     {
+        if (await GetForbiddenResultAsync(id) is IActionResult forbidden)
+            return forbidden;
+
         await _jobOfferService.PauseAsync(id);
 
         return NoContent();
@@ -135,8 +197,40 @@ public class JobOfferController : ControllerBase
     [HttpPatch("{id:int}/reopen")]
     public async Task<IActionResult> Reopen(int id)
     {
+        if (await GetForbiddenResultAsync(id) is IActionResult forbidden)
+            return forbidden;
+
         await _jobOfferService.ReopenAsync(id);
 
         return NoContent();
+    }
+
+    private async Task<IActionResult?> GetForbiddenResultAsync(int offerId)
+    {
+        if (!User.IsInRole("Recruiter"))
+            return null;
+
+        var offer =
+            await _jobOfferService.GetByIdAsync(offerId);
+
+        if (!IsOwnedByCurrentRecruiter(offer.CreatedByRecruiterId))
+            return Forbid();
+
+        return null;
+    }
+
+    private int? GetCurrentUserId()
+    {
+        var value = User.FindFirstValue(ClaimTypes.NameIdentifier)
+            ?? User.FindFirstValue("sub");
+
+        return int.TryParse(value, out var id) ? id : null;
+    }
+
+    private bool IsOwnedByCurrentRecruiter(int ownerId)
+    {
+        var recruiterId = GetCurrentUserId();
+
+        return recruiterId.HasValue && recruiterId.Value == ownerId;
     }
 }

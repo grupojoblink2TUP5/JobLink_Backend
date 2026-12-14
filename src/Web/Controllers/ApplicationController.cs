@@ -1,8 +1,8 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Application.Interfaces;
 using Application.DTOs.Application.Request;
-using System.Security.Claims;
 using Domain.Exceptions;
 
 namespace Web.Controllers
@@ -22,6 +22,19 @@ namespace Web.Controllers
         [HttpGet]
         public async Task<IActionResult> GetAll()
         {
+            if (User.IsInRole("Recruiter"))
+            {
+                var recruiterId = GetCurrentUserId();
+
+                if (recruiterId is null)
+                    return Unauthorized();
+
+                var ownedApplications =
+                    await _applicationService.GetApplicationsByRecruiterAsync(recruiterId.Value);
+
+                return Ok(ownedApplications);
+            }
+
             var applications = await _applicationService.GetAllApplicationsAsync();
             return Ok(applications);
         }
@@ -31,6 +44,21 @@ namespace Web.Controllers
         public async Task<IActionResult> GetById([FromRoute] int id)
         {
             var application = await _applicationService.GetApplicationByIdAsync(id);
+
+            if (User.IsInRole("Candidate") && !IsCurrentUser(application.UserId))
+                return Forbid();
+
+            if (User.IsInRole("Recruiter"))
+            {
+                var recruiterId = GetCurrentUserId();
+
+                if (recruiterId is null)
+                    return Unauthorized();
+
+                if (!await _applicationService.RecruiterOwnsApplicationAsync(id, recruiterId.Value))
+                    return Forbid();
+            }
+
             return Ok(application);
         }
 
@@ -38,6 +66,22 @@ namespace Web.Controllers
         [HttpGet("user/{userId:int}")]
         public async Task<IActionResult> GetByUserId([FromRoute] int userId)
         {
+            if (User.IsInRole("Candidate") && !IsCurrentUser(userId))
+                return Forbid();
+
+            if (User.IsInRole("Recruiter"))
+            {
+                var recruiterId = GetCurrentUserId();
+
+                if (recruiterId is null)
+                    return Unauthorized();
+
+                var ownedApplications =
+                    await _applicationService.GetApplicationsByRecruiterAsync(recruiterId.Value);
+
+                return Ok(ownedApplications.Where(application => application.UserId == userId));
+            }
+
             try
             {
                 var applications = await _applicationService.GetApplicationsByUserIdAsync(userId);
@@ -49,10 +93,21 @@ namespace Web.Controllers
             }
         }
 
-        [Authorize(Roles = "Recruiter,Admin,Candidate")]
+        [Authorize(Roles = "Recruiter,Admin")]
         [HttpGet("offer/{offerId:int}")]
         public async Task<IActionResult> GetByOfferId([FromRoute] int offerId)
         {
+            if (User.IsInRole("Recruiter"))
+            {
+                var recruiterId = GetCurrentUserId();
+
+                if (recruiterId is null)
+                    return Unauthorized();
+
+                if (!await _applicationService.RecruiterOwnsOfferAsync(offerId, recruiterId.Value))
+                    return Forbid();
+            }
+
             var applications = await _applicationService.GetApplicationsByOfferIdAsync(offerId);
             return Ok(applications);
         }
@@ -61,6 +116,20 @@ namespace Web.Controllers
         [HttpGet("user/{userId:int}/offer/{offerId:int}")]
         public async Task<IActionResult> GetByUserIdAndOfferId([FromRoute] int userId, [FromRoute] int offerId)
         {
+            if (User.IsInRole("Candidate") && !IsCurrentUser(userId))
+                return Forbid();
+
+            if (User.IsInRole("Recruiter"))
+            {
+                var recruiterId = GetCurrentUserId();
+
+                if (recruiterId is null)
+                    return Unauthorized();
+
+                if (!await _applicationService.RecruiterOwnsOfferAsync(offerId, recruiterId.Value))
+                    return Forbid();
+            }
+
             var application = await _applicationService.GetApplicationByUserIdAndOfferIdAsync(userId, offerId);
 
             if (application is null)
@@ -87,8 +156,34 @@ namespace Web.Controllers
         [HttpDelete("{id:int}")]
         public async Task<IActionResult> Delete([FromRoute] int id)
         {
+            if (User.IsInRole("Recruiter"))
+            {
+                var recruiterId = GetCurrentUserId();
+
+                if (recruiterId is null)
+                    return Unauthorized();
+
+                if (!await _applicationService.RecruiterOwnsApplicationAsync(id, recruiterId.Value))
+                    return Forbid();
+            }
+
             await _applicationService.DeleteApplicationAsync(id);
             return NoContent();
+        }
+
+        private int? GetCurrentUserId()
+        {
+            var value = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                ?? User.FindFirstValue("sub");
+
+            return int.TryParse(value, out var id) ? id : null;
+        }
+
+        private bool IsCurrentUser(int userId)
+        {
+            var currentUserId = GetCurrentUserId();
+
+            return currentUserId.HasValue && currentUserId.Value == userId;
         }
     }
 }

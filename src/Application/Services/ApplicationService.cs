@@ -41,6 +41,40 @@ public class ApplicationService : IApplicationService
             .ToList();
     }
 
+    public async Task<List<ApplicationResponse>> GetApplicationsByRecruiterAsync(int recruiterId)
+    {
+        var offers = await _jobOfferRepository.GetAllAsync();
+
+        var ownedOfferIds = offers
+            .Where(offer => offer.CreatedByRecruiterId == recruiterId)
+            .Select(offer => offer.Id)
+            .ToHashSet();
+
+        var applications = await _repository.GetAllAsync();
+
+        return applications
+            .Where(application => ownedOfferIds.Contains(application.OfferId))
+            .Select(MapToResponse)
+            .ToList();
+    }
+
+    public async Task<bool> RecruiterOwnsApplicationAsync(int applicationId, int recruiterId)
+    {
+        var application = await _repository.GetByIdAsync(applicationId);
+
+        if (application is null)
+            return false;
+
+        return await RecruiterOwnsOfferAsync(application.OfferId, recruiterId);
+    }
+
+    public async Task<bool> RecruiterOwnsOfferAsync(int offerId, int recruiterId)
+    {
+        var offer = await _jobOfferRepository.GetByIdAsync(offerId);
+
+        return offer is not null && offer.CreatedByRecruiterId == recruiterId;
+    }
+
     public async Task<ApplicationResponse> GetApplicationByIdAsync(int id)
     {
         var application = await _repository.GetByIdAsync(id);
@@ -120,7 +154,7 @@ public class ApplicationService : IApplicationService
         {
             ChangedByRecruiterId = userId,
             Status = ApplicationStatus.Applied,
-            Description = "Application created",
+            Description = "Aplicó para la oferta de trabajo.",
             VisibleToCandidate = true
         };
 
