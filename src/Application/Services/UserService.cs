@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using Application.DTOs.Notification.Request;
 using Application.DTOs.User.Request;
 using Application.DTOs.User.Response;
 using Application.Interfaces;
@@ -13,11 +14,16 @@ public class UserService : IUserService
 {
     private readonly IUserRepository _repository;
     private readonly IPasswordHasher _passwordHasher;
+    private readonly INotificationService _notificationService;
 
-    public UserService(IUserRepository repository, IPasswordHasher passwordHasher)
+    public UserService(
+        IUserRepository repository,
+        IPasswordHasher passwordHasher,
+        INotificationService notificationService)
     {
         _repository = repository;
         _passwordHasher = passwordHasher;
+        _notificationService = notificationService;
     }
 
     public async Task<List<UserResponse>> GetAllUsersAsync()
@@ -66,7 +72,34 @@ public class UserService : IUserService
 
         await _repository.SaveChangesAsync();
 
+        await NotifyAdminsAboutRecruiterRequestAsync(
+            user,
+            request.WantsToBeRecruiter);
+
         return MapToResponse(user);
+    }
+
+    private async Task NotifyAdminsAboutRecruiterRequestAsync(
+        User user,
+        bool wantsToBeRecruiter)
+    {
+        if (!wantsToBeRecruiter)
+            return;
+
+        var admins = (await _repository.GetAllAsync())
+            .Where(admin => admin.Role == UserRole.Admin && admin.Status);
+
+        foreach (var admin in admins)
+        {
+            _notificationService.CreateNotification(new CreateNotificationRequest
+            {
+                UserId = admin.Id,
+                Title = "Solicitud de rol de reclutador",
+                Message = $"{user.FirstName} {user.LastName} ({user.Email}) se registró y solicitó ser reclutador. Revisá su perfil para asignarle el rol.",
+                Type = NotificationType.RecruiterRequest,
+                Link = $"/manage/users/{user.Id}"
+            });
+        }
     }
 
     public async Task<UserResponse> UpdateUserAsync(

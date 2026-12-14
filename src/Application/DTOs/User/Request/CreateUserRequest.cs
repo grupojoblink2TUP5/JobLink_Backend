@@ -12,5 +12,6 @@ public class CreateUserRequest
 
     public string? Password { get; set; }
 
+    public bool WantsToBeRecruiter { get; set; }
 
 }

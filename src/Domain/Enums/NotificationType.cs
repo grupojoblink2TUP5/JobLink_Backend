@@ -6,5 +6,6 @@ public enum NotificationType
     ApplicationStatus,
     NewApplication,
     NewCompanyPending,
-    CompanyApproved
+    CompanyApproved,
+    RecruiterRequest
 }
